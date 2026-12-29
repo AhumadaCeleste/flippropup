@@ -1,7 +1,9 @@
 "use client";
 import { useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import { TIPOS, DORMITORIOS, PALABRAS_SUGERIDAS, PORTALES, ZONAS, ANTIGUEDADES, DESCUENTOS, REPETIDOS, CORDOBA_CAPITAL, CORDOBA_PROVINCIA as CORDOBA } from "@/lib/filtros";
-import { guardarBusqueda } from "@/app/acciones";
+import { guardarBusqueda, ubicarCuadrante } from "@/app/acciones";
+import CuadranteCalles from "@/components/CuadranteCalles";
 
 function Opcion({ name, value, checked, children }) {
   return (
@@ -12,7 +14,7 @@ function Opcion({ name, value, checked, children }) {
   );
 }
 
-export default function FormularioBusqueda({ ubicaciones, filtros, oficiales = [] }) {
+export default function FormularioBusqueda({ ubicaciones, filtros, oficiales = [], enMapa = false }) {
   const provincias = ubicaciones.filter((u) => u.tipo === "provincia");
   const [provincia, setProvincia] = useState(String(filtros.provincia_tid || CORDOBA));
   const [ciudad, setCiudad] = useState(filtros.ciudad_tid ? String(filtros.ciudad_tid) : "todas");
@@ -21,6 +23,38 @@ export default function FormularioBusqueda({ ubicaciones, filtros, oficiales = [
   const [zonas, setZonas] = useState(filtros.zonas);
   const [filtroBarrio, setFiltroBarrio] = useState("");
   const [error, setError] = useState("");
+  const [esquinas, setEsquinas] = useState(filtros.area || []);
+  const [calles, setCalles] = useState(filtros.calles.length === 4 ? filtros.calles : ["", "", "", ""]);
+  const [callesUbicadas, setCallesUbicadas] = useState(filtros.calles.join("|"));
+  const [estadoCuadrante, setEstadoCuadrante] = useState("");
+  const [ubicando, setUbicando] = useState(false);
+
+  // Escritas las cuatro calles, busca sus esquinas en el trazado de la ciudad.
+  async function ubicarCalles() {
+    setUbicando(true);
+    setEstadoCuadrante("Buscando las esquinas…");
+    const r = await ubicarCuadrante(calles).catch(() => ({ error: "No pude consultar las calles." }));
+    flushSync(() => {
+      setUbicando(false);
+      if (r.esquinas) {
+        setEsquinas(r.esquinas);
+        const orden = r.calles || calles;
+        setCalles(orden);
+        setCallesUbicadas(orden.join("|"));
+        setEstadoCuadrante(r.aproximadas.length
+          ? `${r.aproximadas.join("; ")}: una de las calles termina o cambia de nombre antes, así que esa esquina es aproximada. Podés arrastrarla.`
+          : "");
+      } else setEstadoCuadrante(`${r.error} Revisá los nombres o marcá las esquinas en el mapa.`);
+    });
+    return r;
+  }
+
+  // Si se tocan las esquinas a mano, valen ellas: no se vuelven a pedir las calles al buscar.
+  function cambiarEsquinas(cambio) {
+    setEsquinas(cambio);
+    setCallesUbicadas(calles.join("|"));
+    setEstadoCuadrante("");
+  }
 
   const ciudades = useMemo(() => {
     const lista = ubicaciones.filter((u) => u.tipo === "ciudad" && String(u.padre_tid) === provincia);
@@ -58,10 +92,20 @@ export default function FormularioBusqueda({ ubicaciones, filtros, oficiales = [
       return;
     }
     setError("");
+    if (calles.every((c) => c.trim()) && calles.join("|") !== callesUbicadas) {
+      // Escribió las calles y fue directo a Buscar (o Guardar): primero se ubican y después sigue solo.
+      e.preventDefault();
+      const formulario = e.currentTarget, boton = e.nativeEvent.submitter;
+      ubicarCalles().then((r) => r.esquinas && !r.aproximadas.length && formulario.requestSubmit(boton));
+    } else if (calles.some((c) => c.trim()) && esquinas.length < 3) {
+      e.preventDefault();
+      setError("Para buscar por cuadrante completá las cuatro calles o marcá al menos 3 esquinas en el mapa.");
+    }
   }
 
   return (
     <form className="panel" method="get" action="/buscar" onSubmit={validar} style={{ display: "grid", gap: 20 }}>
+      {enMapa && <input type="hidden" name="vista" value="mapa" />}
       <div className="fila">
         <div className="campo">
           <span>Portales</span>
@@ -142,6 +186,9 @@ export default function FormularioBusqueda({ ubicaciones, filtros, oficiales = [
           {barrios.map((tid) => <input key={tid} type="hidden" name={capital ? "barrio_of" : "barrio"} value={tid} />)}
         </div>
       </div>
+
+      <CuadranteCalles puntos={esquinas} setPuntos={cambiarEsquinas} calles={calles} setCalles={setCalles}
+        estado={estadoCuadrante} ocupado={ubicando} ubicar={ubicarCalles} />
 
       <div className="fila">
         <div className="campo">

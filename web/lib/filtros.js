@@ -1,3 +1,5 @@
+import { areaDesdeTexto, areaATexto, resumenCalles } from "./area";
+
 // Traduce el formulario de búsqueda (parámetros de la URL) a los filtros
 // que guarda la base y usa el robot. Mismo formato en ambos lados.
 export const TIPOS = [
@@ -57,6 +59,8 @@ const numero = (v) => {
 };
 
 export function filtrosDesdeParams(sp = {}) {
+  const area = areaDesdeTexto(sp.area);
+  const calles = String(sp.calles || "").split("|").map((c) => c.trim().slice(0, 80)).filter(Boolean);
   return {
     portales: (() => {
       const elegidos = lista(sp.portal).filter((v) => PORTALES.some((x) => x.valor === v));
@@ -69,6 +73,9 @@ export function filtrosDesdeParams(sp = {}) {
     barrios_tid: lista(sp.barrio).map(Number).filter(Boolean),
     barrios_id: lista(sp.barrio_of).map(Number).filter(Boolean),
     zonas: lista(sp.zona).filter((z) => ZONAS.some((x) => x.valor === z)),
+    // Cuadrante de calles: esquinas del polígono y, si se escribieron, las cuatro calles que lo encierran.
+    area,
+    calles: area && calles.length === 4 ? calles : [],
     descuento_min: DESCUENTOS.includes(Number(sp.descuento)) ? Number(sp.descuento) : null,
     repetidos: ["solo", "todos"].includes(sp.repetidos) ? sp.repetidos : "agrupar",
     antiguedad: ANTIGUEDADES.some((a) => String(a.valor) === String(sp.publicado)) ? Number(sp.publicado) : null,
@@ -96,6 +103,8 @@ export function paramsDesdeFiltros(f) {
   (f.barrios_tid || []).forEach((b) => p.append("barrio", b));
   (f.barrios_id || []).forEach((b) => p.append("barrio_of", b));
   (f.zonas || []).forEach((z) => p.append("zona", z));
+  if (f.area) p.set("area", areaATexto(f.area));
+  if (f.area && f.calles?.length === 4) p.set("calles", f.calles.join("|"));
   if (f.antiguedad) p.set("publicado", f.antiguedad);
   if (f.descuento_min) p.set("descuento", f.descuento_min);
   if (f.repetidos && f.repetidos !== "agrupar") p.set("repetidos", f.repetidos);
@@ -119,9 +128,10 @@ export function resumenFiltros(f, ubicaciones = [], barrios = []) {
   if (f.tipos?.length) partes.push(f.tipos.map((t) => TIPOS.find((x) => x.valor === t)?.etiqueta || t).join(" y "));
   const lugar = f.barrios_id?.length
     ? f.barrios_id.map(oficial).filter(Boolean).join(", ")
-    : f.barrios_tid?.length ? f.barrios_tid.map(nombre).filter(Boolean).join(", ") : nombre(f.ciudad_tid) || (f.ciudad_tid ? "" : "Toda la provincia");
+    : f.barrios_tid?.length ? f.barrios_tid.map(nombre).filter(Boolean).join(", ") : f.area ? "" : nombre(f.ciudad_tid) || (f.ciudad_tid ? "" : "Toda la provincia");
   if (lugar) partes.push(lugar);
   if (f.zonas?.length) partes.push("Zona " + f.zonas.map(nombreZona).join(", "));
+  if (f.area) partes.push(f.calles?.length === 4 ? `Cuadrante ${resumenCalles(f.calles)}` : "Cuadrante marcado en el mapa");
   if (f.descuento_min) partes.push(`${f.descuento_min} % o más debajo del m² de la zona`);
   if (f.repetidos === "solo") partes.push("Publicadas más de una vez");
   if (f.antiguedad) partes.push(`Publicados hace ${ANTIGUEDADES.find((a) => a.valor === f.antiguedad)?.etiqueta.toLowerCase()}`);
