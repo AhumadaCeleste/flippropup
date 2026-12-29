@@ -4,6 +4,7 @@ import { supabaseServidor } from "@/lib/supabase/server";
 import { salir } from "@/app/acciones";
 import Navegacion from "@/components/Navegacion";
 import BotonInstalar from "@/components/BotonInstalar";
+import BarraInforme from "@/components/BarraInforme";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,7 @@ export default async function LayoutApp({ children }) {
           </div>
         )}
       </main>
+      {habilitado && <BarraInforme />}
     </>
   );
 }

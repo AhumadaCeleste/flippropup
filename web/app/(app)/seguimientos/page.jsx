@@ -5,6 +5,7 @@ import { precio, variacion, porcentaje, diasDesde } from "@/lib/formato";
 import { dejarDeSeguir, guardarObjetivo } from "@/app/acciones";
 import SelectorEstado from "@/components/SelectorEstado";
 import BotonWhatsApp from "@/components/BotonWhatsApp";
+import BotonInforme from "@/components/BotonInforme";
 
 export const metadata = { title: "Mis seguimientos · Flip PropUp" };
 
@@ -87,6 +88,7 @@ export default async function Seguimientos({ searchParams }) {
                     <td className="num"><Link href={`/aviso/${p.id}#notas`}>{s.cantNotas}</Link></td>
                     <td>
                       <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                        <BotonInforme id={p.id} />
                         <BotonWhatsApp p={p} />
                         <form action={dejarDeSeguir.bind(null, p.id)}><button className="btn btn-chico btn-texto">Quitar</button></form>
                       </div>
