@@ -8,6 +8,8 @@ export const pesos = (v) => `$\u00A0${Math.round(Number(v)).toLocaleString("es-A
 export const importe = (v, moneda) => (v === null || v === undefined ? "Consultar" : moneda === "ARS" ? pesos(v) : usd(v));
 const pct = (v) => `${Math.abs(v).toLocaleString("es-AR", { maximumFractionDigits: 0 })} %`;
 
+export const porciento = (v) => `${v > 0 && v < 0.1 ? "menos de 0,1" : v.toLocaleString("es-AR", { maximumFractionDigits: 1 })}\u00A0%`;
+
 const M2_VALIDO = (v) => Number(v) >= 100 && Number(v) <= 10000;
 
 // Misma prioridad que la tarjeta: m² de Zonaprop; en terrenos IDECOR; si no, avisos parecidos.

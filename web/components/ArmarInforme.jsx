@@ -14,13 +14,14 @@ const nuevaForma = (tipo) => ({
   ...(tipo === "credito" && { prestaPct: 75, plazo: 20, tasa: "" }),
 });
 
+const pct = (v) => `${v.toLocaleString("es-AR", { maximumFractionDigits: 1 })}\u00A0%`;
 const etiquetaMonto = (tipo) =>
   ({ credito: "Monto máximo", venta_inmueble: "Precio de venta estimado", venta_vehiculo: "Precio de venta estimado", permuta: "Valor al que se entrega" })[tipo] || "Monto";
 
 function Resultado({ e }) {
   if (!e) return null;
   if (e.estado === "sin_precio") return <span className="muted">Sin precio en dólares para calcular</span>;
-  if (e.estado === "falta") return <span className="suba">Faltan {usd(-e.diferencia)}</span>;
+  if (e.estado === "falta") return <span className="suba">Falta poner {pct(e.faltaPct)} del inmueble ({usd(e.falta)}, con gastos)</span>;
   if (e.estado === "condicion") return <span className="informe-condicion">Entra si se confirma {e.condiciones.join(" y ")}</span>;
   return <span className="baja">Entra{e.diferencia >= 1 ? `, sobran ${usd(e.diferencia)}` : " justo"}</span>;
 }
@@ -109,7 +110,7 @@ export default function ArmarInforme({ iniciales }) {
             {f.tipo.startsWith("venta") && <label className="campo"><span>Gastos de venta (%)</span><input type="number" min="0" max="100" step="0.5" value={f.gastosPct} onChange={forma(f.id, "gastosPct")} /></label>}
             {f.tipo === "credito" && (
               <>
-                <label className="campo"><span>Presta hasta (% del precio)</span><input type="number" min="0" max="100" value={f.prestaPct} onChange={forma(f.id, "prestaPct")} /></label>
+                <label className="campo"><span>Presta hasta (%){Number(f.prestaPct) > 0 && Number(f.prestaPct) <= 100 ? ` · pone ${pct(100 - f.prestaPct)}` : ""}</span><input type="number" min="0" max="100" value={f.prestaPct} onChange={forma(f.id, "prestaPct")} /></label>
                 <label className="campo"><span>Plazo (años)</span><input type="number" min="0" max="50" value={f.plazo} onChange={forma(f.id, "plazo")} /></label>
                 <label className="campo"><span>Tasa anual (%)</span><input type="number" min="0" step="0.1" value={f.tasa} onChange={forma(f.id, "tasa")} placeholder="Para la cuota" /></label>
               </>
@@ -154,6 +155,7 @@ export default function ArmarInforme({ iniciales }) {
                   <span className="datos">{[precio(p.precio, p.moneda), p.dormitorios, p.superficie_total && `${Math.round(p.superficie_total)} m²`, p.barrio].filter(Boolean).join(" · ")}</span>
                   {p.estado === "dado_de_baja" && <span className="suba" style={{ fontSize: 14 }}>El aviso ya no está publicado</span>}
                   <span style={{ fontSize: 14 }}><Resultado e={e} /></span>
+                  {e?.aporte >= 0 && <span className="datos">El comprador pone {pct(e.aportePct)} ({usd(e.aporte)}) y ya cubre {pct(e.tienePct)}</span>}
                 </div>
                 <div className="informe-extra">
                   <label className="campo"><span>Nombre en el informe (opcional)</span>

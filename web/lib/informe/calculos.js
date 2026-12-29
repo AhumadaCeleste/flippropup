@@ -86,13 +86,23 @@ function reparto(precio, plan, { credito = true, permuta = true, financiacion = 
   return { gastos, entrega, prestamo, cuota, financiado, efectivo, diferencia: efectivoDisponible(plan) - efectivo };
 }
 
+// Cuánto del inmueble pone el comprador: lo que no presta el banco. "Tiene" es la parte que ya cubre,
+// después de apartar los gastos de compra; "falta" es lo que le queda por juntar, con esos gastos incluidos.
+function conAporte(precio, r) {
+  const aporte = precio - r.prestamo;
+  const falta = Math.max(0, -r.diferencia);
+  const tiene = Math.max(0, aporte - falta);
+  const pct = (v) => (v / precio) * 100;
+  return { ...r, aporte, tiene, falta, aportePct: pct(aporte), tienePct: pct(tiene), faltaPct: pct(falta) };
+}
+
 // credito: "Sí" | "No" | "Preguntar"
 // Devuelve el reparto y si entra, si entra con condiciones o cuánto falta.
 export function evaluar(precio, credito, plan) {
   if (!plan.formas.length) return null;
   if (!(precio > 0)) return { estado: "sin_precio", condiciones: [] };
   const presta = credito !== "No";
-  const todo = reparto(precio, plan, { credito: presta });
+  const todo = conAporte(precio, reparto(precio, plan, { credito: presta }));
   // Un centavo de diferencia por redondeo no cambia el resultado.
   if (todo.diferencia < -0.01) return { ...todo, estado: "falta", condiciones: [] };
   const alcanza = (sin) => reparto(precio, plan, { credito: presta, ...sin }).diferencia >= -0.01;
