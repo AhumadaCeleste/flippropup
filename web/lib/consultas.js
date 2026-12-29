@@ -1,3 +1,4 @@
+import { cajaDeArea, puntoEnArea } from "./area";
 import { DORMITORIOS, PORTALES, CORDOBA_CAPITAL } from "./filtros";
 
 export async function barriosOficiales(supabase) {
@@ -34,8 +35,14 @@ function consultaPortal(supabase, f, ubicaciones, portal, descartados) {
   // Barrio oficial por ubicación o barrio tal como lo anuncia el portal (La Voz llama "Centro" a parte de Alberdi).
   if (f.barrios_id?.length) q = q.or(`barrio_id.in.(${f.barrios_id.join(",")}),barrio_anuncio_id.in.(${f.barrios_id.join(",")})`);
   else if (f.barrios_tid?.length) q = q.in("barrio", f.barrios_tid.map(nombre).filter(Boolean));
+  else if (f.area) { /* el cuadrante ya dice dónde: la ciudad del formulario no lo recorta */ }
   else if (f.ciudad_tid === CORDOBA_CAPITAL) q = q.or("barrio_id.not.is.null,ciudad.ilike.c_rdoba*,ciudad.ilike.capital");
   else if (f.ciudad_tid && nombre(f.ciudad_tid)) q = q.ilike("ciudad", nombre(f.ciudad_tid));
+  if (f.area) {
+    // La base recorta por el rectángulo que encierra al cuadrante; el borde exacto se controla después.
+    const c = cajaDeArea(f.area);
+    q = q.gte("lat", c.sur).lte("lat", c.norte).gte("lng", c.oeste).lte("lng", c.este);
+  }
   if (f.zonas?.length) q = q.in("zona", f.zonas);
   if (f.descuento_min) q = q.lte("desvio_ref", -f.descuento_min / 100);
   if (f.repetidos === "solo") q = q.gt("grupo_n", 1);
@@ -69,6 +76,25 @@ function consultaPortal(supabase, f, ubicaciones, portal, descartados) {
   return q;
 }
 
+export const MAXIMO_MAPA = 2000; // puntos que se dibujan en el mapa
+const MAXIMO_CUADRANTE = 6000; // avisos por portal que se revisan dentro del rectángulo del cuadrante
+const PAGINA = 1000; // Supabase entrega hasta 1000 filas por pedido
+
+// Trae hasta "maximo" filas de un portal, de a páginas. "crear" arma la consulta de nuevo en cada página.
+async function traerPaginas(crear, maximo) {
+  const filas = [];
+  let count = null;
+  while (filas.length < maximo) {
+    const pedir = Math.min(PAGINA, maximo - filas.length);
+    const r = await crear().order("id").range(filas.length, filas.length + pedir - 1);
+    if (r.error) return r;
+    count ??= r.count;
+    filas.push(...r.data);
+    if (r.data.length < pedir) return { data: filas, count: filas.length };
+  }
+  return { data: filas, count: Math.max(count ?? 0, filas.length) };
+}
+
 // Consulta cada portal por separado y los mezcla, para que un portal con muchos
 // avisos recién cargados no tape a los demás. Devuelve también el total por portal.
 export async function buscarPublicaciones(supabase, f, ubicaciones, limite = 90, { conCoordenadas = false } = {}) {
@@ -76,17 +102,25 @@ export async function buscarPublicaciones(supabase, f, ubicaciones, limite = 90,
   const { data: descartes } = await supabase.from("descartes").select("publicacion_id");
   const descartados = (descartes || []).map((d) => d.publicacion_id);
 
+  let incompleto = false; // hay más avisos de los que se trajeron
   const respuestas = await Promise.all(
-    portales.map((portal) => {
-      let q = consultaPortal(supabase, f, ubicaciones, portal, descartados);
-      if (conCoordenadas) q = q.not("lat", "is", null);
-      return q.limit(limite);
+    portales.map(async (portal) => {
+      if (!conCoordenadas && !f.area) return consultaPortal(supabase, f, ubicaciones, portal, descartados).limit(limite);
+      const r = await traerPaginas(
+        () => consultaPortal(supabase, f, ubicaciones, portal, descartados).not("lat", "is", null),
+        f.area ? MAXIMO_CUADRANTE : limite
+      );
+      if (r.error || !f.area) return r;
+      if (r.count > r.data.length) incompleto = true;
+      const data = r.data.filter((p) => puntoEnArea(Number(p.lat), Number(p.lng), f.area));
+      return { data, count: data.length };
     })
   );
   const totales = {};
   const listas = respuestas.map((r, i) => {
     if (r.error) throw new Error(r.error.message);
     totales[portales[i]] = r.count ?? (r.data || []).length;
+    if (totales[portales[i]] > (r.data || []).length) incompleto = true;
     return r.data || [];
   });
 
@@ -102,7 +136,7 @@ export async function buscarPublicaciones(supabase, f, ubicaciones, limite = 90,
   } else {
     // "Más nuevos": se intercalan los portales (uno de cada uno).
     lista = [];
-    for (let i = 0; lista.length < limite && listas.some((l) => i < l.length); i++)
+    for (let i = 0; listas.some((l) => i < l.length); i++)
       listas.forEach((l) => { if (i < l.length) lista.push(l[i]); });
   }
   // La misma propiedad publicada varias veces aparece una sola vez (la primera según el orden elegido);
@@ -116,7 +150,8 @@ export async function buscarPublicaciones(supabase, f, ubicaciones, limite = 90,
       return true;
     });
   }
-  return { lista: lista.slice(0, limite), totales, total: Object.values(totales).reduce((a, b) => a + b, 0) };
+  if (lista.length > limite) incompleto = true;
+  return { lista: lista.slice(0, limite), incompleto, totales, total: Object.values(totales).reduce((a, b) => a + b, 0) };
 }
 
 export async function idsSeguidos(supabase) {

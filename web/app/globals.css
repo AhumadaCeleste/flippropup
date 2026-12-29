@@ -148,6 +148,11 @@ td .mini { width: 88px; height: 60px; object-fit: cover; border-radius: var(--ra
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--base-deep); color: var(--text); }
 .leaflet-popup-content a { color: var(--accent); }
 .leaflet-container { background: var(--base-deepest); font-family: inherit; }
+.leaflet-tooltip { background: var(--base-deepest); color: var(--text); border-color: var(--line); font-weight: 700; }
+.leaflet-tooltip-top::before { border-top-color: var(--line); }
+.punto-varios { display: grid; place-items: center; border-radius: 999px; background: var(--text); color: var(--on-accent); border: 2px solid var(--base-deepest); font-size: 12px; font-weight: 800; }
+button.chip { font-family: inherit; color: var(--accent); cursor: pointer; text-align: left; }
+.esquina { border-radius: 999px; background: var(--accent); border: 3px solid var(--base-deepest); cursor: grab; }
 
 /* ---------- relevar ---------- */
 .resultado-relevar { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--base-deepest); color: var(--text); text-decoration: none; }

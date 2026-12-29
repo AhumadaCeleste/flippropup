@@ -89,6 +89,17 @@ def sin_acentos(t):
     return "".join(c for c in unicodedata.normalize("NFD", (t or "").lower()) if unicodedata.category(c) != "Mn")
 
 
+def en_area(lat, lng, area):
+    """¿El punto cae dentro del cuadrante? area = [[lat, lng], …]. Mismo cálculo que web/lib/area.js."""
+    if lat is None or lng is None:
+        return False
+    lat, lng, dentro = float(lat), float(lng), False
+    for (yi, xi), (yj, xj) in zip(area, area[-1:] + area[:-1]):
+        if (yi > lat) != (yj > lat) and lng < (xj - xi) * (lat - yi) / (yj - yi) + xi:
+            dentro = not dentro
+    return dentro
+
+
 def pasa_filtros_locales(p, f):
     """Controles extra por si la API del portal ignora algún filtro."""
     moneda_f = "USD" if (f.get("moneda") or "dolares") == "dolares" else "ARS"
@@ -107,6 +118,8 @@ def pasa_filtros_locales(p, f):
     if f.get("barrios_id") and p.get("barrio_id") not in [int(x) for x in f["barrios_id"]]:
         return False
     if f.get("zonas") and p.get("zona") not in f["zonas"]:
+        return False
+    if f.get("area") and not en_area(p.get("lat"), p.get("lng"), f["area"]):
         return False
     palabras = [sin_acentos(x) for x in (f.get("palabras") or []) if x.strip()]
     if palabras:
