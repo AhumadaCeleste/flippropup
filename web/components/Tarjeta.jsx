@@ -4,6 +4,7 @@ import { precio, diasDesde } from "@/lib/formato";
 import { origenAviso } from "@/lib/filtros";
 import BotonWhatsApp from "@/components/BotonWhatsApp";
 import BarraValor from "@/components/BarraValor";
+import BotonInforme from "@/components/BotonInforme";
 
 export function Puntaje({ valor }) {
   if (valor === null || valor === undefined) return null;
@@ -56,6 +57,7 @@ export default function Tarjeta({ p, seguido }) {
           <form action={seguir.bind(null, p.id)}><button className="btn btn-chico btn-principal">☆ Seguir</button></form>
         )}
         <BotonWhatsApp p={p} />
+        <BotonInforme id={p.id} />
         <a className="btn btn-chico" href={p.url} target="_blank" rel="noopener noreferrer">Ver en el portal</a>
         {!seguido && (
           <form action={descartar.bind(null, p.id)}><button className="btn btn-chico btn-texto" title="No volver a mostrar">Descartar</button></form>

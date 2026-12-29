@@ -7,6 +7,7 @@ import GraficoPrecios from "@/components/GraficoPrecios";
 import SelectorEstado from "@/components/SelectorEstado";
 import { origenAviso } from "@/lib/filtros";
 import BotonWhatsApp, { telefonoVisible, telefonoDe } from "@/components/BotonWhatsApp";
+import BotonInforme from "@/components/BotonInforme";
 import MapaResultados from "@/components/MapaResultados";
 import BarraValor from "@/components/BarraValor";
 import CalculadoraFlip from "@/components/CalculadoraFlip";
@@ -61,6 +62,7 @@ export default async function Aviso({ params }) {
           ) : (
             <form action={seguir.bind(null, p.id)}><button className="btn btn-principal">☆ Seguir</button></form>
           )}
+          <BotonInforme id={p.id} chico={false} />
           <BotonWhatsApp p={p} chico={false} siempre />
           <a className="btn" href={p.url} target="_blank" rel="noopener noreferrer">Ver en {origenAviso(p)}</a>
         </div>

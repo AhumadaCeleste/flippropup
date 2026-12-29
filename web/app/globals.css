@@ -242,3 +242,23 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 /* ---------- Instalar app ---------- */
 .instalar { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; }
 .instalar-ayuda { font-size: .82rem; color: var(--text-muted); max-width: 280px; text-align: center; line-height: 1.4; }
+
+/* ---------- Informe en PDF ---------- */
+.barra-informe { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1100; width: max-content; max-width: calc(100% - 24px);
+  display: flex; gap: 12px; align-items: center; padding: 10px 16px; font-size: 14px;
+  background: var(--base-deepest); border: 1px solid var(--accent); border-radius: var(--radius-lg); box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }
+.contenido:has(+ .barra-informe) { padding-bottom: 110px; }
+.forma-pago { margin: 0; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 12px 16px 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end; min-width: 0; }
+.forma-pago legend { font-weight: 700; padding: 0 6px; }
+.forma-pago > .btn-texto { justify-self: start; }
+.informe-unidades { list-style: none; margin: 0; padding: 0; display: grid; }
+.informe-unidades li { display: grid; grid-template-columns: auto 112px minmax(0, 1fr) minmax(240px, 320px); gap: 16px; align-items: start; padding: 16px 0; border-top: 1px solid var(--line); }
+.informe-unidades img, .informe-unidades .sin-foto { width: 112px; height: 80px; object-fit: cover; border-radius: var(--radius-sm); background: var(--base-deepest); display: block; }
+.informe-orden { display: grid; gap: 4px; justify-items: center; }
+.informe-extra { display: grid; gap: 8px; }
+.informe-condicion { color: var(--warning); font-weight: 700; }
+@media (max-width: 760px) {
+  .informe-unidades li { grid-template-columns: auto minmax(0, 1fr); }
+  .informe-unidades img, .informe-unidades .sin-foto { display: none; }
+  .informe-extra { grid-column: 1 / -1; }
+}
