@@ -1,6 +1,6 @@
 import { supabaseServidor } from "@/lib/supabase/server";
 import { filtrosDesdeParams, resumenFiltros, nombrePortal } from "@/lib/filtros";
-import { buscarPublicaciones, ubicacionesLaVoz, idsSeguidos, barriosOficiales } from "@/lib/consultas";
+import { MAXIMO_MAPA, buscarPublicaciones, ubicacionesLaVoz, idsSeguidos, barriosOficiales } from "@/lib/consultas";
 import FormularioBusqueda from "@/components/FormularioBusqueda";
 import Tarjeta from "@/components/Tarjeta";
 import MapaResultados from "@/components/MapaResultados";
@@ -13,9 +13,9 @@ export default async function Buscar({ searchParams }) {
   const supabase = await supabaseServidor();
   const [ubicaciones, oficiales] = await Promise.all([ubicacionesLaVoz(supabase), barriosOficiales(supabase)]);
   const enMapa = sp.vista === "mapa";
-  const [{ lista: resultados, totales, total }, seguidos] = await Promise.all([
+  const [{ lista: resultados, totales, total, incompleto }, seguidos] = await Promise.all([
     enMapa
-      ? buscarPublicaciones(supabase, filtros, ubicaciones, 500, { conCoordenadas: true })
+      ? buscarPublicaciones(supabase, filtros, ubicaciones, MAXIMO_MAPA, { conCoordenadas: true })
       : buscarPublicaciones(supabase, filtros, ubicaciones),
     idsSeguidos(supabase),
   ]);
@@ -36,13 +36,15 @@ export default async function Buscar({ searchParams }) {
           <p className="muted" style={{ margin: "4px 0 0" }}>Los resultados salen de lo que el robot guardó esta mañana.</p>
         </div>
       </div>
-      <FormularioBusqueda ubicaciones={ubicaciones} filtros={filtros} oficiales={oficiales} />
+      <FormularioBusqueda ubicaciones={ubicaciones} filtros={filtros} oficiales={oficiales} enMapa={enMapa} />
       <div className="encabezado">
         <div>
-          <h2 style={{ margin: 0 }}>{total.toLocaleString("es-AR")} resultados{enMapa ? " con ubicación" : ""}</h2>
+          <h2 style={{ margin: 0 }}>{total.toLocaleString("es-AR")} resultados{enMapa || filtros.area ? " con ubicación" : ""}</h2>
           <span className="muted" style={{ fontSize: 14 }}>
             {Object.entries(totales).map(([p, n]) => `${nombrePortal(p)}: ${n.toLocaleString("es-AR")}`).join(" · ")}
-            {total > resultados.length ? ` · se muestran ${resultados.length}; afiná los filtros para ver otros` : ""}
+            {incompleto
+              ? ` · se muestran ${resultados.length.toLocaleString("es-AR")}; afiná los filtros para ver otros`
+              : total > resultados.length ? ` · ${resultados.length.toLocaleString("es-AR")} propiedades juntando las repetidas` : ""}
           </span>
         </div>
         <div style={{ display: "grid", gap: 6, justifyItems: "end" }}>
@@ -50,17 +52,25 @@ export default async function Buscar({ searchParams }) {
             <a href={enlaceVista("lista")} aria-current={!enMapa ? "page" : undefined}>Lista</a>
             <a href={enlaceVista("mapa")} aria-current={enMapa ? "page" : undefined}>Mapa</a>
           </nav>
-          <span className="muted" style={{ fontSize: 14 }}>{resumenFiltros(filtros, ubicaciones, oficiales)}</span>
+          <span className="muted" style={{ fontSize: 14, textAlign: "right" }}>{resumenFiltros(filtros, ubicaciones, oficiales)}</span>
         </div>
       </div>
+      {filtros.area && !enMapa && (
+        <p className="muted" style={{ margin: 0, fontSize: 14 }}>
+          El cuadrante solo puede incluir avisos con ubicación en el portal; los que no la tienen quedan afuera.
+        </p>
+      )}
       {enMapa ? (
         resultados.length ? (
           <section style={{ display: "grid", gap: 8 }}>
             <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-              En el mapa: {resultados.length.toLocaleString("es-AR")} avisos con ubicación. Los que todavía no la tienen la
-              van sumando a medida que el robot lee sus fichas (unas 120 por día).
+              Tocá un punto para ver la foto, el precio y la ficha. Un número indica varios avisos en el mismo lugar.
+              Los avisos sin ubicación en el portal no aparecen acá, pero sí en la Lista.
             </p>
-            <MapaResultados puntos={puntos} />
+            <MapaResultados puntos={puntos} area={filtros.area} />
+            <div className="grilla" style={{ marginTop: 16 }}>
+              {resultados.slice(0, 60).map((p) => <Tarjeta key={p.id} p={p} seguido={seguidos.has(p.id)} />)}
+            </div>
           </section>
         ) : (
           <div className="panel vacio"><h2>Ninguno de estos avisos tiene ubicación todavía</h2><p>El robot las va completando cada mañana.</p></div>

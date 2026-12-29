@@ -181,3 +181,17 @@ export async function cambiarAvisoRelevamiento(id, activo) {
   await supabase.from("relevamientos").update({ activo }).eq("id", id);
   revalidatePath("/relevar");
 }
+
+// ---------- Cuadrante de calles ----------
+// El trazado de la ciudad se carga recién cuando alguien usa el cuadrante.
+export async function listarCalles() {
+  await conUsuario();
+  return (await import("@/lib/calles")).nombresCalles();
+}
+
+export async function ubicarCuadrante(calles) {
+  await conUsuario();
+  const c = (Array.isArray(calles) ? calles : []).slice(0, 4).map((x) => String(x || "").trim().slice(0, 80));
+  if (c.length < 4 || !c.every(Boolean)) return { error: "Faltan calles." };
+  return (await import("@/lib/calles")).esquinasDeCuadrante(c);
+}
