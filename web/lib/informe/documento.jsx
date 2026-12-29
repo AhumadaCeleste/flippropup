@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Document, Page, View, Text, Image, Link, Font, Svg, Line, Circle, Defs, LinearGradient, Stop, Rect } from "@react-pdf/renderer";
-import { usd, pesos, importe, lugarDe, metros } from "./textos";
+import { usd, pesos, importe, lugarDe, metros, porciento } from "./textos";
 import { nombrePago, valorForma, efectivoDisponible, creditoMaximo, compraMaxima } from "./calculos";
 
 const RECURSOS = path.join(process.cwd(), "lib", "informe", "recursos");
@@ -198,13 +198,14 @@ function Pagos({ inf }) {
       />
       <Text style={s.h2}>Cuánto pide cada unidad</Text>
       <Tabla
-        columnas={[{ t: "Unidad", w: 3 }, { t: "Precio USD", w: 1.3, d: true },
+        columnas={[{ t: "Unidad", w: 3.4 }, { t: "Precio USD", w: 1.2, d: true },
           ...(tipos.has("credito") ? [{ t: "Presta el banco", w: 1.2, d: true }] : []),
           ...(tipos.has("permuta") ? [{ t: "Permuta", w: 1.2, d: true }] : []),
           ...(tipos.has("financiacion") ? [{ t: "Financia el vendedor", w: 1.2, d: true }] : []),
-          { t: "Efectivo necesario", w: 1.3, d: true },
+          { t: "Pone el comprador", w: 1.3, d: true },
+          { t: "Efectivo con gastos", w: 1.2, d: true },
           ...(hayCuota ? [{ t: `Cuota aprox.${plan.dolar > 0 ? "" : " (USD)"}`, w: 1.4, d: true }] : []),
-          { t: "Resultado", w: 2.3 }]}
+          { t: "Resultado", w: 2.6 }]}
         filas={unidades.map((u) => {
           const e = u.pago;
           const n = (v) => (e && e.estado !== "sin_precio" ? Math.round(v).toLocaleString("es-AR") : "-");
@@ -215,17 +216,22 @@ function Pagos({ inf }) {
             ...(tipos.has("credito") ? [n(e?.prestamo)] : []),
             ...(tipos.has("permuta") ? [n(e?.entrega)] : []),
             ...(tipos.has("financiacion") ? [n(e?.financiado)] : []),
+            <View key="a">
+              <Celda d peso={700}>{e?.aporte >= 0 ? porciento(e.aportePct) : "-"}</Celda>
+              {e?.aporte >= 0 ? <Text style={{ fontSize: 7, color: C.suave, textAlign: "right" }}>{n(e.aporte)}</Text> : null}
+            </View>,
             n(e?.efectivo),
             ...(hayCuota ? [e?.cuota > 0 ? (plan.dolar > 0 ? pesos(e.cuota * plan.dolar) : n(e.cuota)) : "-"] : []),
             <View key="r">
               <Celda peso={700} color={r.color}>{r.texto}</Celda>
+              {e?.falta > 0 ? <Text style={{ fontSize: 7, color: C.suave }}>{porciento(e.faltaPct)} del inmueble</Text> : null}
               {e?.condiciones?.length ? <Text style={{ fontSize: 7, color: C.suave }}>Falta {enumerar(e.condiciones)}</Text> : null}
             </View>,
           ];
         })}
       />
       <Text style={s.nota}>
-        Efectivo necesario: lo que no cubren las otras formas de pago, más {plan.gastosPct.toLocaleString("es-AR")} % estimado de gastos de compra. Se compara con los {usd(efectivo)} disponibles en efectivo, ventas y otros.
+        Pone el comprador: la parte del precio que no presta el banco. Efectivo con gastos: lo que no cubren las otras formas de pago, más {plan.gastosPct.toLocaleString("es-AR")} % estimado de gastos de compra. Se compara con los {usd(efectivo)} disponibles en efectivo, ventas y otros.
         {tipos.has("credito") ? " El crédito se calcula al máximo posible y supone que el banco tasa la propiedad al precio publicado; en las unidades que no son aptas no se cuenta." : ""}
         {hayCuota ? " La cuota es la primera, en sistema francés con la tasa cargada; si el crédito es en UVA, se actualiza por inflación." : ""}
       </Text>
@@ -411,15 +417,16 @@ function Ficha({ u, n, inf }) {
             <Text style={s.h3}>Números para comprarla</Text>
             {pago.estado !== "sin_precio" && (
               <>
-                {pago.prestamo > 0 && <Renglon k="Presta el banco" v={usd(pago.prestamo)} />}
+                {pago.prestamo > 0 && <Renglon k="Presta el banco" v={`${porciento(100 - pago.aportePct)} · ${usd(pago.prestamo)}`} />}
                 {pago.entrega > 0 && <Renglon k="Permuta" v={usd(pago.entrega)} />}
                 {pago.financiado > 0 && <Renglon k="Financia el vendedor" v={usd(pago.financiado)} />}
-                <Renglon k="Gastos de compra" v={usd(pago.gastos)} />
-                <Renglon k="Efectivo necesario" v={usd(pago.efectivo)} />
+                <Renglon k="Efectivo con gastos" v={usd(pago.efectivo)} />
+                <Renglon k="Pone el comprador" v={`${porciento(pago.aportePct)} · ${usd(pago.aporte)}`} />
+                {pago.falta > 0 && <Renglon k="Ya cubre" v={`${porciento(pago.tienePct)} · ${usd(pago.tiene)}`} />}
                 {pago.cuota > 0 && <Renglon k="Primera cuota aprox." v={inf.plan.dolar > 0 ? pesos(pago.cuota * inf.plan.dolar) : usd(pago.cuota)} />}
               </>
             )}
-            <Text style={{ fontWeight: 700, color: resultado.color, marginTop: 2 }}>{resultado.texto}{pago.condiciones.length ? `: falta ${enumerar(pago.condiciones)}` : ""}</Text>
+            <Text style={{ fontWeight: 700, color: resultado.color, marginTop: 2 }}>{resultado.texto}{pago.falta > 0 ? ` (${porciento(pago.faltaPct)} del inmueble)` : ""}{pago.condiciones.length ? `: falta ${enumerar(pago.condiciones)}` : ""}</Text>
           </View>
         )}
         <View style={{ ...caja, flex: 1 }}><Text style={s.h3}>Preguntar antes de visitar</Text><Lista items={d.preguntas} /></View>
